@@ -1,0 +1,277 @@
+[
+  {
+    "file": "findnet_stage1_epoch20.pt",
+    "size_bytes": 5423561,
+    "md5": "aa97f2fb1b8a71b32007df9cea5d9e61",
+    "top_level_keys": [
+      "find_net",
+      "config"
+    ],
+    "config": {
+      "epoch": 20,
+      "lr": 5e-05,
+      "best_val": 0.37686210555838084
+    },
+    "summary": {
+      "epoch": 20
+    }
+  },
+  {
+    "file": "findnet_stage1_epoch40.pt",
+    "size_bytes": 5256105,
+    "md5": "0b5a5d7f156ad6a232584395d70405c2",
+    "top_level_keys": [
+      "find_net",
+      "config"
+    ],
+    "config": {
+      "epoch": 40,
+      "lr": 5e-05,
+      "best_val": 0.33526801444541393
+    },
+    "summary": {
+      "epoch": 40
+    }
+  },
+  {
+    "file": "findnet_stage1_epoch60.pt",
+    "size_bytes": 5256105,
+    "md5": "1b59b86777a7836b9573bae8b674fc74",
+    "top_level_keys": [
+      "find_net",
+      "config"
+    ],
+    "config": {
+      "epoch": 60,
+      "lr": 5e-05,
+      "best_val": 0.30338435133103453
+    },
+    "summary": {
+      "epoch": 60
+    }
+  },
+  {
+    "file": "findnet_stage1_v1.1.pt",
+    "size_bytes": 5238731,
+    "md5": "63ba8b8fb17fd08322adb16c1f95737e",
+    "top_level_keys": [
+      "find_net",
+      "config"
+    ],
+    "config": {
+      "epoch": 10,
+      "lr": 0.0002,
+      "best_val": 0.394339492637867
+    },
+    "summary": {
+      "epoch": 10
+    }
+  },
+  {
+    "file": "findnet_stage1_v2.1.pt",
+    "size_bytes": 5238731,
+    "md5": "fe9ecf6f77b8538b65a43c1a2fec6679",
+    "top_level_keys": [
+      "find_net",
+      "config"
+    ],
+    "config": {
+      "epoch": 58,
+      "lr": 5e-05,
+      "best_val": 0.30338435133103453
+    },
+    "summary": {
+      "epoch": 58
+    }
+  },
+  {
+    "file": "findnet_stage1_v2.2_gf.pt",
+    "size_bytes": 5423561,
+    "md5": "2439124eb6ef4bc194a955bcedeb10bf",
+    "top_level_keys": [
+      "find_net",
+      "config"
+    ],
+    "config": {
+      "epoch": 16,
+      "lr": 5e-05,
+      "best_val": 0.37686210555838084
+    },
+    "summary": {
+      "epoch": 16
+    }
+  },
+  {
+    "file": "ssm_exp007_zcurv.pt",
+    "size_bytes": 5316421,
+    "md5": "424e1615eb4cba3b535b638daa2c4fc7",
+    "top_level_keys": [
+      "model",
+      "find_net",
+      "config"
+    ],
+    "config": {
+      "nb": 1,
+      "channels": 32,
+      "d_ref": 5509781.75,
+      "step": 800,
+      "cold_start_init": "obs",
+      "holdout_patient": "patients_head2",
+      "use_velocity": true,
+      "recursion": "bidirectional",
+      "gain_mode": "kalman",
+      "findnet_lict_source": "mu",
+      "binarize_mask": false,
+      "mask_bin_thr": 0.5,
+      "loss_include_metal": false,
+      "lambda_ssim": 0.1,
+      "shadow_r0": 0.1111111111111111,
+      "use_z_curvature": true,
+      "zfreq_gain": 0.0,
+      "suff_r_hi": 9.0,
+      "backfill_r": 8
+    },
+    "summary": {
+      "step": 800,
+      "d_ref": 5509781.75,
+      "nb": 1,
+      "channels": 32,
+      "recursion": "bidirectional",
+      "gain_mode": "kalman",
+      "lambda_ssim": 0.1,
+      "zfreq_gain": 0.0,
+      "use_z_curvature": true,
+      "use_velocity": true,
+      "shadow_r0": 0.1111111111111111,
+      "backfill_r": 8,
+      "findnet_lict_source": "mu"
+    }
+  },
+  {
+    "file": "ssm_exp008_zfreq.pt",
+    "size_bytes": 5315269,
+    "md5": "cc121e7557e8ca22ad152434b6a573a5",
+    "top_level_keys": [
+      "model",
+      "find_net",
+      "config"
+    ],
+    "config": {
+      "nb": 1,
+      "channels": 32,
+      "d_ref": 5509781.75,
+      "step": 800,
+      "cold_start_init": "obs",
+      "holdout_patient": "patients_head2",
+      "use_velocity": true,
+      "recursion": "bidirectional",
+      "gain_mode": "kalman",
+      "findnet_lict_source": "mu",
+      "binarize_mask": false,
+      "mask_bin_thr": 0.5,
+      "loss_include_metal": false,
+      "lambda_ssim": 0.1,
+      "shadow_r0": 0.1111111111111111,
+      "use_z_curvature": false,
+      "zfreq_gain": 1.0,
+      "suff_r_hi": 9.0,
+      "backfill_r": 8
+    },
+    "summary": {
+      "step": 800,
+      "d_ref": 5509781.75,
+      "nb": 1,
+      "channels": 32,
+      "recursion": "bidirectional",
+      "gain_mode": "kalman",
+      "lambda_ssim": 0.1,
+      "zfreq_gain": 1.0,
+      "use_z_curvature": false,
+      "use_velocity": true,
+      "shadow_r0": 0.1111111111111111,
+      "backfill_r": 8,
+      "findnet_lict_source": "mu"
+    }
+  },
+  {
+    "file": "ssm_stage2_v21.pt",
+    "size_bytes": 5311307,
+    "md5": "7b85c276bd18ee36c671346f93861041",
+    "top_level_keys": [
+      "model",
+      "find_net",
+      "config"
+    ],
+    "config": {
+      "nb": 1,
+      "channels": 32,
+      "d_ref": 4100228.5,
+      "step": 2000,
+      "cold_start_init": "obs",
+      "holdout_patient": "patients_head2",
+      "use_velocity": true,
+      "recursion": "bidirectional",
+      "gain_mode": "kalman",
+      "findnet_lict_source": "mu",
+      "binarize_mask": false,
+      "mask_bin_thr": 0.5,
+      "loss_include_metal": false,
+      "lambda_ssim": 0.1,
+      "backfill_r": 8
+    },
+    "summary": {
+      "step": 2000,
+      "d_ref": 4100228.5,
+      "nb": 1,
+      "channels": 32,
+      "recursion": "bidirectional",
+      "gain_mode": "kalman",
+      "lambda_ssim": 0.1,
+      "use_velocity": true,
+      "backfill_r": 8,
+      "findnet_lict_source": "mu"
+    }
+  },
+  {
+    "file": "ssm_stage2_v22.pt",
+    "size_bytes": 5311371,
+    "md5": "d1f83ff4e7bfdcf58dfecf4d87089d35",
+    "top_level_keys": [
+      "model",
+      "find_net",
+      "config"
+    ],
+    "config": {
+      "nb": 1,
+      "channels": 32,
+      "d_ref": 5509781.75,
+      "step": 800,
+      "cold_start_init": "obs",
+      "holdout_patient": "patients_head2",
+      "use_velocity": true,
+      "recursion": "bidirectional",
+      "gain_mode": "kalman",
+      "findnet_lict_source": "mu",
+      "binarize_mask": false,
+      "mask_bin_thr": 0.5,
+      "loss_include_metal": false,
+      "lambda_ssim": 0.1,
+      "shadow_r0": 0.1111111111111111,
+      "suff_r_hi": 9.0,
+      "backfill_r": 8
+    },
+    "summary": {
+      "step": 800,
+      "d_ref": 5509781.75,
+      "nb": 1,
+      "channels": 32,
+      "recursion": "bidirectional",
+      "gain_mode": "kalman",
+      "lambda_ssim": 0.1,
+      "use_velocity": true,
+      "shadow_r0": 0.1111111111111111,
+      "backfill_r": 8,
+      "findnet_lict_source": "mu"
+    }
+  }
+]
