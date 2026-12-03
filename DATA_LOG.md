@@ -1,19 +1,15 @@
-# PRISM 数据日志（V2.2 baseline 阶段）
+# PRISM 数据文档（DATA_LOG）
 
-> **三份文档的分工**
-> - `RESEARCH_LOG.md` = **科研日志**：只写分析、推理、判断、对论文的含义
-> - `DATA_LOG.md` = **数据日志**：只写数值、索引、口径、验证、作废记录
+> **本文档的职责（三份文档分工）**
+> - `_scratch/RESEARCH_LOG.md` = **科研日志**：只写分析、推理、判断、对论文的含义
 > - `experiments/<编号>/README.md` = **实验日志**：只写怎么做的、产物在哪、怎么复现、状态与问题
->
-> 本仓库只收录 **V2.2 baseline 阶段**（FIND-NET-1~5 度量 + SSM-1~3 诊断）。
-> 更早的阶段记录保留在本地工作区，未纳入本仓。
-
-> **评分域铁律**：所有网络输出指标统一用 `prism/eval/domain.py::tissue_mask`
-> = 非金属 ∩ 非回填(r=8) ∩ 非空气。
+> - `_scratch/DATA_LOG.md` = **数据日志（本文）**：只写数值、索引、口径、验证、作废记录
+> 本文件只记「数据的事实」，不写推论。
+> **评分域铁律**：`prism/eval/domain.py::tissue_mask` = 非金属 ∩ 非回填(r=8) ∩ 非空气。
 
 ---
 
-## 1. 数据契约
+## 1. 数据契约（不可跳过）
 
 ```
 Target + Mask
@@ -25,7 +21,9 @@ d_j + g
 才允许训练
 ```
 
-> 目录名 `training_data_astra` 是历史命名，**不代表用 ASTRA**；解析线唯一真源 = `analytic_sim/`。
+铁律：
+- 目录名 `training_data_astra` 是历史命名，**不代表用 ASTRA**；解析线唯一真源 = `analytic_sim/`。
+- 改 PSF / 视角后必须：清 `.regen_skimage_done` / `.regen_phys_done` → 重跑两步 → **重过三关**。
 
 ---
 
@@ -33,53 +31,113 @@ d_j + g
 
 | 项 | 值 |
 |---|---|
+| 位置 | `/root/autodl-tmp/PRISM/training_data_astra/` |
 | 规模 | **3857 片 / 28 植入体 / 7 case**（head1 4 + head2 3） |
-| **含金属片** | **167 片（4.3%）**；其中 head1 97 / head2 70 |
-| 序列形态 | complete/large/medium = 完整头颅序列；small = 独立切片池 |
-| 视角 / PSF | 平行束 720 视角；PSF σ = 6.0（全尺寸统一） |
-| held-out | `patients_head2`（12 条序列，每 size 3 条） |
+| 序列形态 | complete/large/medium = 完整头颅序列；**small = 独立切片池**（`single_*` + `stage1_only`） |
+| Z 范围 | 25 ~ 217 片 |
+| 视角 / PSF | **平行束 720 视角；PSF σ = 6.0（全尺寸，2026-11-21 定案）** |
+| 尺寸轴 | small / medium / large / giant（动脉瘤半径） |
+| 病例轴 | complete / large_residue / medium_residue / small_residue |
+
+每样本 7 个文件（≈7.3 MB/片）：`Target` `Baseline` `LI` `Mask` `Phys/{x_M0,d_j,g}` + `meta/*.json`。
+`tau_b`/`w_b` 不生成（0 占位，加载回退零张量）。
 
 ---
 
 ## 3. 验证记录
 
-| 关 | 判据 | 实测 |
-|---|---|---|
-| 关1 d_j 尺度 | 中位 ≈10⁶ | **5.79e6** |
-| 关2 FIND-Net 有效性 | 有金属切片误差降到 Baseline 一半以下 | 269.0 → 78.7 HU（0.29）⏳ 含回填口径，待复核 |
-| 关3 分区覆盖 | 完全/部分/充分均有样本 | 21.6% / 75.7% / 2.7% |
+| 日期 | 参数 | 关1 d_j 中位 | 关2 FIND-Net 有效 | 关3 分区 完全/部分/充分 | 结果 |
+|---|---|---|---|---|---|
+| 2026-11-21 | 720 views / PSF 6.0 | **5.79e6** | 269.0 → 78.7 HU（ratio 0.29）⏳[含回填口径，待复核] | 21.6% / 75.7% / 2.7% | ✅ 通过 |
 
 ---
 
-## 4. 产物索引（本仓内路径）
+## 4. 产物总目录
 
-| 文件 | 类型 | 路径 |
-|---|---|---|
-| `findnet_decay.png` | 图 | `experiments/V2.2-baseline-FIND-NET-1/results/figures/findnet_decay.png` |
-| `prior_gain_clean.png` | 图 | `experiments/V2.2-baseline-FIND-NET-1/results/figures/prior_gain_clean.png` |
-| `prior_gain_scatter.png` | 图 | `experiments/V2.2-baseline-FIND-NET-1/results/figures/prior_gain_scatter.png` |
-| `prior_gain_vs_metal.png` | 图 | `experiments/V2.2-baseline-FIND-NET-1/results/figures/prior_gain_vs_metal.png` |
-| `findnet_decay.csv` | 表 | `experiments/V2.2-baseline-FIND-NET-1/results/tables/findnet_decay.csv` |
-| `err_dist_multi.png` | 图 | `experiments/V2.2-baseline-FIND-NET-2/results/figures/err_dist_multi.png` |
-| `err_dist_multi.csv` | 表 | `experiments/V2.2-baseline-FIND-NET-2/results/tables/err_dist_multi.csv` |
-| `clinical_metrics.png` | 图 | `experiments/V2.2-baseline-FIND-NET-3/results/figures/clinical_metrics.png` |
-| `near_ring_viz.png` | 图 | `experiments/V2.2-baseline-FIND-NET-3/results/figures/near_ring_viz.png` |
-| `near_ring_zoom.png` | 图 | `experiments/V2.2-baseline-FIND-NET-3/results/figures/near_ring_zoom.png` |
-| `clinical_metrics.csv` | 表 | `experiments/V2.2-baseline-FIND-NET-3/results/tables/clinical_metrics.csv` |
-| `observation_ceiling.csv` | 表 | `experiments/V2.2-baseline-FIND-NET-4/results/tables/observation_ceiling.csv` |
-| `mean_fill.png` | 图 | `experiments/V2.2-baseline-FIND-NET-5/results/figures/mean_fill.png` |
-| `mean_fill.csv` | 表 | `experiments/V2.2-baseline-FIND-NET-5/results/tables/mean_fill.csv` |
-| `mu_structure.csv` | 表 | `experiments/V2.2-baseline-SSM-1/results/tables/mu_structure.csv` |
-| `viz_exp008.png` | 图 | `experiments/V2.2-baseline-SSM-2/results/figures/viz_exp008.png` |
-| `arm_compare.csv` | 表 | `experiments/V2.2-baseline-SSM-2/results/tables/arm_compare.csv` |
-| `clinical_ab.csv` | 表 | `experiments/V2.2-baseline-SSM-2/results/tables/clinical_ab.csv` |
-| `zdistance.csv` | 表 | `experiments/V2.2-baseline-SSM-3/results/tables/zdistance.csv` |
+**本地**：`_scratch/images/V2.2/`；**服务器**：`/root/autodl-tmp/PRISM/v2.2/`
 
-> 全部产物均在 `experiments/<编号>/results/` 下，与实验一一对应。
+| 路径 | 内容 | 生成脚本 | 状态 |
+|---|---|---|---|
+| `sample_viz_medium.png` | GT/Baseline/LI/\|差\|/Mask 单样本五联（medium 样本） | `viz_v22_sample.py` | ✅ 有效 |
+| `viz_zstrip.png` | 一个植入体 8 片：GT/Baseline/\|差\|/log d_j | `viz_v22_more.py` | ✅ 有效 |
+| `viz_four_sizes.png` | 四尺寸 × GT/Baseline/FN/\|差\|（**旧口径 FN**） | `viz_v22_more.py` | ❌ 作废 |
+| `viz_four_sizes_correct.png` | 同上，含回填、**新口径** | `viz_four_sizes_correct.py` | ✅ 有效 |
+| `viz_final_correct.png` | RAW vs 回填（机制示意） | `viz_backfill_correct.py` | ✅ 有效（示意） |
+| `viz_fanbeam.png` | 扇束 vs 平行束诊断 | `viz_fanbeam.py` | ✅ 有效（诊断） |
+| `viz_streak_sweep{,_medium,_large,_giant}.png` | PSF × 视角扫描 | `viz_streak_sweep.py` | ✅ 有效（PSF 定案依据） |
+| `metal/metal_sweep.png` `.csv` | 155 片金属量扫描 + 饱和拟合 | `v22_metal_sweep.py` | ✅ 有效（纯观测） |
+| `prior_gain/prior_gain_clean.png` | 无金属切片五联 + 误差热力图 | `v22_prior_gain.py` | ✅ 有效（新口径，数值不变） |
+| `prior_gain/prior_gain_scatter.png` | 40 片：重建 vs FIND-Net 散点 | 同上 | ✅ 有效 |
+| `prior_gain/prior_gain_vs_metal.png` | 三曲线 vs 金属量（交叉点=None） | 同上 | ✅ 有效（新口径） |
+| `info_loss/metrics_mae_ssim_psnr.csv` | 三状态指标表 | `v22_metrics_table.py` | ✅ 有效（新口径） |
+| `info_loss/error_cdf.png` | 误差分布 CDF | `v22_error_dist.py` | ✅ 有效（新口径） |
+| `fre_strat/freq_strat.png` `.csv` | 分层：金属窗口/干净区/全序列 | `freq_stratified.py` | ✅ 有效（新口径） |
+| `fre_history/history_ablation.png` `.csv` | 历史截断（k=0/5/10/20/40） | `freq_history_ablation.py` | ✅ 有效（新口径） |
+| `fre_image/fre_epoch/freq_stage2.csv` | 训练中 z 频带随 step | `freq_recorder.py`（训练内） | ⚠️ 含回填；仅下次训练可重记 |
+| `fre_image/fre_error/` | 三路频域 GT/FN/SSM | `v22_freq_error.py` | ✅ 有效（份额量，新旧一致） |
+| `mean_fill/mean_fill.png` `.csv` | 六个参照 × 三区的 MAE / HF / 相关 | `v22_mean_fill_test.py` | ✅ 有效（FIND-NET-5） |
+| `clinical/clinical_metrics.png` `.csv` | 近环四度量（带限相关/边缘/SSIM/自相关） | `v22_clinical_usability.py` | ✅ 有效（FIND-NET-3） |
+| `clinical/near_ring_viz_v2.png` `near_ring_zoom.png` | 近环在图上长什么样（青线=环带，红线=金属核）LIct=LI | `viz_near_ring.py` | ✅ 有效（FIND-NET-3 配图） |
+| `effect_panorama_v2.png` | 组会效果全景：2 代表片 × GT/Baseline/FIND-Net/+SSM + 误差 | `viz_effect_panorama.py` | ✅ 有效（LIct=LI） |
+| `ceiling/observation_ceiling.csv` | 观测端高频天花板（纯 numpy） | `v22_observation_ceiling.py` | ✅ 有效（FIND-NET-4） |
+| `arm_compare/arm_compare.csv` | exp007 多轴对比 | `compare_arms.py` | ✅ 有效 |
+| `arm_compare_exp008/` | exp008 多轴对比 | `compare_arms.py` | ⏳ 待跑 |
 
 ---
 
-## 5. 关键数值
+## 5. 全部关键数值
+
+### 5.1 观测端三状态（exp009，4 尺寸 × 3 状态）⚠️ **n=1 / 尺寸**
+
+> **样本量**：每个尺寸只有 **1 张切片**（`PICKS` 硬编码）。本表与 §5.2 均为**单例示意**，
+> 不可作为"四尺寸趋势"的统计结论。有统计分量的只有 §5.3（155 片）。
+> FIND-Net 性能随信息减少的定量结论改由 `V2.2-baseline-FIND-NET-1` 承担。
+
+| size | 状态 | MAE | RMSE | PSNR | SSIM | >50HU |
+|---|---|---|---|---|---|---|
+| small | 植入前 | 66.0 | 77.9 | 31.72 | 0.743 | 0.630 |
+| small | 植入后 | 117.9 | 184.8 | 24.21 | 0.762 | 0.652 |
+| small | **FIND-Net** | **21.8** | 31.4 | **39.62** | **0.968** | **0.080** |
+| medium | 植入前 | 64.5 | 75.5 | 31.99 | 0.708 | 0.637 |
+| medium | 植入后 | 161.6 | 282.7 | 20.52 | 0.714 | 0.716 |
+| medium | **FIND-Net** | **23.7** | 32.8 | **39.22** | **0.959** | **0.095** |
+| large | 植入前 | 65.8 | 78.6 | 31.63 | 0.707 | 0.655 |
+| large | 植入后 | 245.4 | 396.1 | 17.59 | 0.686 | 0.815 |
+| large | **FIND-Net** | **56.8** | 90.7 | **30.39** | **0.866** | **0.383** |
+| giant | 植入前 | 94.0 | 138.5 | 26.71 | 0.798 | 0.620 |
+| giant | 植入后 | 273.6 | 431.7 | 16.84 | 0.705 | 0.826 |
+| giant | **FIND-Net** | **90.0** | 166.1 | **25.14** | **0.860** | **0.437** |
+
+**先验增益**（FN vs 植入前地板）：3.03× / 2.72× / 1.16× / **1.04×**（四尺寸全部为正）
+
+### 5.2 误差分布（旧版，❌ 已作废 → 见 §5.13）
+
+> **作废原因：每尺寸只有 1 张切片**（`v22_error_dist.py` 的 `PICKS` 硬编码）。
+> 下表保留仅为追溯，**不再引用**。替代版本见 §5.13（每序列代表片，每 size 3 张）。
+
+| size | 状态 | p50 | p90 | p99 | max | >400HU |
+|---|---|---|---|---|---|---|
+| small | 前 / 后 / FN | 58.6 / 77.7 / **16.1** | 128.8 / 241.8 / **45.3** | 193.8 / 782.9 / **110.1** | 263 / 1882 / 437 | 0 / 0.040 / **0** |
+| medium | 前 / 后 / FN | 58.4 / 94.4 / **18.3** | 116.9 / 334.6 / **48.9** | 191.2 / 1065.4 / **106.9** | 343 / 2960 / 549 | 0 / 0.078 / **0** |
+| large | 前 / 后 / FN | 58.3 / 150.5 / **36.7** | 122.3 / 565.8 / **125.1** | 216.3 / 1457.9 / 306.8 | 528 / 2975 / 1098 | 0 / 0.159 / 0.006 |
+| giant | 前 / 后 / FN | 59.1 / 167.3 / **40.6** | 230.3 / 642.9 / **232.3** | **491.6** / 1555.1 / 684.6 | 963 / 3379 / 1837 | **0.021** / 0.201 / 0.043 |
+
+分箱（`<50 / 50-100 / 100-200 / 200-400 / >400`）：
+- small FN：0.920 / 0.067 / 0.012 / 0.001 / 0.000
+- medium FN：0.905 / 0.082 / 0.012 / 0.001 / 0.000
+- large FN：0.617 / 0.232 / 0.115 / 0.029 / 0.006
+- giant FN：0.563 / 0.195 / 0.121 / 0.077 / 0.043
+
+### 5.3 金属量饱和曲线（exp009，N=155）✅ 纯观测，不受口径影响
+
+| 量 | $y_{max}$ | $K$（半饱和） | $R^2$ |
+|---|---|---|---|
+| ΔInfoLoss@100 | 0.494 | 20.5 当量 | 0.888 |
+| Baseline MAE | 308.2 HU | 20.2 | 0.838 |
+
+分箱中位（ΔInfoLoss@100）：0.002 / 0.122 / 0.291 / 0.366 / 0.393 / 0.422 / 0.452 / 0.450
+
+尺寸标签失效：large 金属量 0.6–431.9、giant 1.1–472.3（各跨 400 倍以上）。
 
 ### 5.4 V2.2-baseline-FIND-NET-1（原 exp012）✅ 定案
 
@@ -158,6 +216,68 @@ m obs}),\ \mathrm{HP}_\sigma(\mathrm{GT})ig),\quad \mathrm{HP}_\sigma(x)=x-\mat
 | 早停 | step 500（最佳 **37.6 HU @ step 200**） |
 | freq step199（GT/OUT） | low 0.537/0.537；mid 0.376/0.381；high **0.087/0.082** |
 
+### 5.6 三路频域（全序列口径）✅ 份额量，不受口径影响（新旧完全一致）
+
+| case | GT [低,中,高] | FIND-Net | +SSM | 高频走向 |
+|---|---|---|---|---|
+| complete | [0.461, 0.197, 0.343] | [0.591, 0.295, 0.114] | [0.635, 0.288, 0.078] | **单调掉**（0.343→0.114→0.078） |
+| large | [0.537, 0.376, 0.087] | [0.543, 0.382, 0.075] | [0.542, 0.377, 0.081] | 基本持平 |
+| medium | [0.420, 0.464, 0.117] | [0.403, 0.469, 0.129] | [0.408, 0.437, 0.155] | **反而上升**（0.117→0.129→0.155） |
+
+### 5.7 分层频域（exp010）✅ 新口径
+
+8 条 held-out 长序列平均；评分域 `tissue_mask`。
+
+| 区域 | 高频占比 GT→OUT | 面内 HF OUT/GT | $E_z$ OUT/GT |
+|---|---|---|---|
+| **金属窗口** | 0.397 → 0.167 | **0.697**（糊 30%） | **0.900**（过平滑 10%） |
+| 干净区 | 0.213 → 0.081 | 0.834 | 0.990 |
+| 全序列 | 0.218 → 0.088 | 0.811 | 0.980 |
+
+绝对量：金属窗口 面内 HF GT 16067.2 / OUT 11206.7；$E_z$ GT 18627.5 / OUT 16767.9。
+干净区 GT HF 13972.6 / OUT 11652.2；$E_z$ GT 20705.9 / OUT 20506.8。
+
+**$E_z$ 三重互证**：分层脚本 0.900 / 历史截断 0.77~0.83（large_residue）+1.05（complete）/ 单序列直跑 0.79。
+→ 平均无抖振；**大金属完整残留时 $E_z$ 逼近甚至略超 1**。
+
+### 5.8 历史截断（exp011）✅ 新口径
+
+6 条长序列，$k$ = 前向保留干净片（0/5/10/20/40）；评价窗口固定 `[z0, z1+1+12)`。
+
+| 序列 | 类别 | $E_z$ (k=0→40) | 面内 HF | MAE (HU) |
+|---|---|---|---|---|
+| sample_002184 | large_residue | 0.819 → 0.830 | 0.834 → 0.835 | 33.6 → 34.8 |
+| sample_002401 | large_residue | 0.801 → 0.801 | 0.666 → 0.669 | 47.1 → 47.0 |
+| sample_002618 | large_residue | 0.766 → 0.768 | 0.622 → 0.629 | 63.3 → 62.4 |
+| sample_002835 | large_residue | 0.809 → 0.812 | 0.700 → 0.707 | 55.1 → 54.4 |
+| sample_000732 | complete | 0.880 → 0.867 | 0.816 → 0.803 | 26.8 → 26.2 |
+| sample_000910 | complete | 1.050 → 1.051 | 0.953 → 0.951 | 46.4 → 45.7 |
+
+最大跨度：$E_z$ 1.5% / 面内 HF 1.6% / MAE 3.6%，**无单调趋势** → 双向递归对单侧历史缺失鲁棒。
+d_high（份额）在 2/6 序列上漂移 0.10~0.17 → **份额不可靠，已二次坐实**。
+
+### 5.9 机制臂多轴对比（exp007 vs baseline）❌ 判负
+
+6 条 held-out 长序列，同一评分域；`compare_arms.py --max-seq 6`。
+
+| 指标 | baseline | exp007 | 变化 |
+|---|---|---|---|
+| MAE (HU) | **36.94** | 38.26 | +3.6% |
+| RMSE (HU) | **70.05** | 71.11 | +1.5% |
+| PSNR (dB) | **32.64** | 32.53 | −0.12 |
+| SSIM | 0.9308 | **0.9375** | +0.007 |
+| p50 (HU) | **18.63** | 19.51 | +4.7% |
+| p90 (HU) | **87.75** | 89.44 | +1.9% |
+| p99 (HU) | **284.55** | 309.58 | **+8.8%** |
+| >400HU | **0.0038** | 0.0042 | +0.0004 |
+| Δhigh（高频份额差） | −0.2120 | −0.2023 | 略回升 |
+| $E_z$（OUT/GT） | **0.8636** | 0.8358 | 过平滑加重 |
+| 面内 HF（OUT/GT） | 0.7383 | 0.7414 | 持平 |
+
+训练期：baseline 最佳 37.6 @ step200；exp007 最佳 38.0 @ step200；两臂同停 step500。
+**11 项 8 差 / 2 平 / 1 微升** → 判负。
+（日志有 `Mean of empty slice` 警告，来自空选择集，未纳入均值。）
+
 ### 5.10 误差的空间定位（V2.2-baseline-FIND-NET-3）✅ 定案
 
 **结论**：误差被精确定位在**金属外 8–30px 环带**；失败位置 = 观测被摧毁的位置。
@@ -170,43 +290,43 @@ m obs}),\ \mathrm{HP}_\sigma(\mathrm{GT})ig),\quad \mathrm{HP}_\sigma(x)=x-\mat
 
 | 区域 | 模型 | σ=1 | σ=2 | σ=4 | σ=8 | σ=16 |
 |---|---|---|---|---|---|---|
-| **near** | findnet | **0.100** | 0.146 | 0.199 | 0.229 | **0.265** |
+| **near** | findnet | **0.091** | 0.158 | 0.221 | 0.262 | **0.295** |
 | **near** | +SSM | 0.105 | 0.164 | 0.218 | 0.252 | 0.274 |
-| streak | findnet | 0.844 | 0.881 | 0.910 | 0.925 | 0.931 |
+| streak | findnet | 0.847 | 0.883 | 0.912 | 0.926 | 0.933 |
 | streak | +SSM | 0.819 | 0.872 | 0.906 | 0.917 | 0.918 |
-| far | findnet | 0.803 | 0.884 | 0.930 | 0.949 | 0.955 |
+| far | findnet | 0.808 | 0.889 | 0.934 | 0.952 | 0.958 |
 | far | +SSM | 0.803 | 0.889 | 0.935 | 0.954 | 0.958 |
 
 **② 边缘保持率**（GT 强边缘 `|∇GT|>p90`）
 
 | 区域 | 模型 | `\|∇OUT\|/\|∇GT\|` | 方向余弦 |
 |---|---|---|---|
-| near | findnet | **3.480** | **0.292** |
+| near | findnet | **1.119** | **0.317** |
 | near | +SSM | **1.153** | 0.311 |
-| streak | findnet | 0.894 | 0.978 |
+| streak | findnet | 0.893 | 0.979 |
 | streak | +SSM | 0.898 | 0.975 |
-| far | findnet | 0.940 | 0.958 |
+| far | findnet | 0.939 | 0.958 |
 | far | +SSM | 0.938 | 0.963 |
 
 **③ SSIM 三因子**
 
 | 区域 | 模型 | l | c | s |
 |---|---|---|---|---|
-| near | findnet | **0.442** | 0.658 | 0.803 |
+| near | findnet | **0.704** | 0.919 | 0.918 |
 | near | +SSM | 0.541 | 0.899 | 0.908 |
-| streak | findnet | 0.982 | 0.977 | 0.951 |
+| streak | findnet | 0.982 | 0.977 | 0.952 |
 | streak | +SSM | 0.994 | 0.976 | 0.941 |
-| far | findnet | 0.866 | 0.985 | 0.979 |
+| far | findnet | 0.869 | 0.987 | 0.981 |
 | far | +SSM | 0.858 | 0.987 | 0.981 |
 
 **④ 误差空间自相关**
 
 | 区域 | 模型 | lag=1 | lag=8 |
 |---|---|---|---|
-| near | findnet | 0.875 | 0.115 |
+| near | findnet | 0.861 | 0.256 |
 | near | +SSM | 0.843 | 0.224 |
-| streak | findnet | 0.894 | 0.034 |
-| far | findnet | 0.885 | 0.063 |
+| streak | findnet | 0.894 | 0.036 |
+| far | findnet | 0.885 | 0.065 |
 
 **⑤ 观测本身在同一区域（FIND-NET-4，同一批序列）**
 
@@ -220,18 +340,18 @@ m obs}),\ \mathrm{HP}_\sigma(\mathrm{GT})ig),\quad \mathrm{HP}_\sigma(x)=x-\mat
 
 | | near | streak | far |
 |---|---|---|---|
-| FIND-Net 带限相关 σ=1 | 0.100 | 0.844 | 0.803 |
-| FIND-Net 边缘幅值比 | 3.480 | 0.894 | 0.940 |
-| FIND-Net 方向余弦 | 0.292 | 0.978 | 0.958 |
-| FIND-Net SSIM `l` | 0.442 | 0.982 | 0.866 |
+| FIND-Net 带限相关 σ=1 | 0.091 | 0.847 | 0.808 |
+| FIND-Net 边缘幅值比 | 1.119 | 0.893 | 0.939 |
+| FIND-Net 方向余弦 | 0.317 | 0.979 | 0.958 |
+| FIND-Net SSIM `l` | 0.704 | 0.982 | 0.869 |
 
 | near：findnet → +SSM | 前 | 后 |
 |---|---|---|
-| 边缘幅值比 | 3.480 | 1.153 |
-| SSIM `l` | 0.442 | 0.541 |
-| SSIM `c` | 0.658 | 0.899 |
-| 带限相关 σ=1 | 0.100 | 0.105 |
-| 方向余弦 | 0.292 | 0.311 |
+| 边缘幅值比 | 1.119 | 1.153 |
+| SSIM `l` | 0.704 | 0.541 |
+| SSIM `c` | 0.919 | 0.899 |
+| 带限相关 σ=1 | 0.091 | 0.105 |
+| 方向余弦 | 0.317 | 0.311 |
 
 **已知问题**
 
@@ -254,7 +374,7 @@ m obs}),\ \mathrm{HP}_\sigma(\mathrm{GT})ig),\quad \mathrm{HP}_\sigma(x)=x-\mat
 |---|---|---|---|---|
 | baseline | 415.5 | 283,122.6 | 0.074 | 0.096 |
 | μ_local = Gaussian(GT, σ=8) | 34.7 | 21.9 | 1.000 | 0.608 |
-| **findnet** | **185.1** | **36,418.1** | 0.170 | 0.213 |
+| **findnet** | **61.8** | **2,246.4** | 0.277 | 0.308 |
 | **ssm** | **70.7** | **2,946.2** | 0.252 | 0.282 |
 | **zprior（GT 上一片）** | **23.1** | 3,200.8 | 0.594 | 0.701 |
 | blur(obs, σ=4) | 176.3 | 1,755.2 | 0.278 | 0.235 |
@@ -264,7 +384,7 @@ m obs}),\ \mathrm{HP}_\sigma(\mathrm{GT})ig),\quad \mathrm{HP}_\sigma(x)=x-\mat
 
 | 区域 | FIND-Net/μ | SSM/μ | zprior/μ |
 |---|---|---|---|
-| **near** | **5.330** | 2.037 | **0.665** |
+| **near** | **1.779** | 2.037 | **0.665** |
 | streak | 0.139 | 0.170 | 0.353 |
 | far | 0.360 | 0.326 | 0.438 |
 
@@ -273,21 +393,21 @@ m obs}),\ \mathrm{HP}_\sigma(\mathrm{GT})ig),\quad \mathrm{HP}_\sigma(x)=x-\mat
 | 区域 | 参照 | MAE | 面内 HF | corr(·,GT) |
 |---|---|---|---|---|
 | streak | baseline | 187.3 | 33,445.6 | 0.902 |
-| streak | findnet | 71.1 | 55,681.2 | 0.920 |
+| streak | findnet | 70.7 | 55,364.2 | 0.921 |
 | streak | ssm | 86.9 | 55,922.8 | 0.897 |
 | streak | zprior | 180.5 | 61,221.1 | 0.679 |
 | streak | GT 自身 | — | 63,201.1 | 1.000 |
 | far | baseline | 64.2 | 5,419.6 | 0.904 |
-| far | findnet | 34.5 | 6,455.9 | 0.939 |
+| far | findnet | 33.8 | 6,311.7 | 0.944 |
 | far | ssm | 31.3 | 6,302.8 | 0.943 |
 | far | zprior | 42.1 | 8,591.7 | 0.841 |
 | far | GT 自身 | — | 8,212.8 | 1.000 |
 
 **结论**
-1. **「填充均值」假设不成立**：FIND-Net 185.1 vs μ_local 34.7，**差 5.3 倍**；HF 36,418 vs 21.9（1660×）→ 不是抹平，是加伪影。
+1. **「填充均值」假设不成立**：FIND-Net 61.8 vs μ_local 34.7，**差 1.78 倍**；HF 2,246 已≈GT（102.6× μ_local，但不是伪影）→ 去假成功、结构没恢复。
 2. near 的 GT 高频能量 2,850.1（far 8,212.8 的 1/3）→ 低相关**不是噪声假象**。
-3. SSM 把 HF 能量从 36,418 压到 **2,946（≈ GT 的 1.03×）**，但 corr 只 0.213→0.282（zprior 0.701）→ **能量对、内容假**。
-4. z 邻居 MAE 23.1 仅 FIND-Net 的 **1/8**；递归 185→71（2.6×）但距上界仍差 3 倍。
+3. FIND-Net 已把 HF 压到 **2,246（≈GT）**，SSM 是 2,946；但 corr 只 0.308→0.282（zprior 0.701）→ **能量对、内容假（去假是 FIND-Net 做的，递归补不了真）**。
+4. z 邻居 MAE 23.1 约是 FIND-Net 61.8 的 **1/3**；递归 61.8→70.7 反而略差，距上界 23.1 仍差 3 倍。
 
 ### 5.12 观测端高频天花板（FIND-NET-4）✅ 定案（纯 numpy，不涉模型）
 
@@ -477,8 +597,6 @@ far 区 `out`（0.803）高于 obs 与 mu 两者 ⇒ 存在非线性增益。
 **事实**：金属跨度 K 片时，最深处细节约为 $0.6^{K/2}$：K=4 → 0.36；K=6 → 0.22；K=10 → **0.08**。
 本数据中存在 K=10 与 K=11 的序列。
 
----
-
 ### 5.17 三层天花板 T1/T2/T3（P1-1）✅ 定案
 
 6 条 held-out 长序列；评分域 `tissue_mask`；`corr(HP_σ(src), HP_σ(GT_z))`。
@@ -505,8 +623,6 @@ far 区 `out`（0.803）高于 obs 与 mu 两者 ⇒ 存在非线性增益。
 真实邻居**观测**只有 0.059（不是 0.28）；递归做到 0.104 **已超过邻居观测本身**，
 靠"FIND-Net 先去伪影再传递"。可实现上限远低于 T1=0.28。
 
-
-
 ### 5.18 互信息升级（P1-2）✅ 部分成功（near 的 KSG 不可靠）
 
 KSG(k=3) kNN 互信息，z-score 口径（逐片减均值除方差再合并）。高斯基准 I_gauss = −0.5·ln(1−ρ²)。
@@ -529,8 +645,6 @@ KSG(k=3) kNN 互信息，z-score 口径（逐片减均值除方差再合并）�
 
 **口径教训**：全局合并相关（near σ=1 = 0.628）≠ 逐片 z-score 相关（0.311）。
 后者才与 band_corr 的 0.280 口径一致。已在脚本中修正为逐片 z-score。
-
-
 
 ### 5.19 ρ_z 函数关系扫描（P2）✅ 定案
 
@@ -560,8 +674,6 @@ KSG(k=3) kNN 互信息，z-score 口径（逐片减均值除方差再合并）�
 3. **递归衰减分解**：SSM-3 递归每片 ×0.60，其中数据自身 ρ_z(Δz) 衰减 ×0.44/片，
    递归额外损失 = 0.60/0.44 ≈ **1.36 倍（约 36%）**，不是之前说的 40%。
 
-
-
 ### 5.20 线性方法在 z 通道的上限（P3-3 Wiener）✅ 定案
 
 多片线性回归（Wiener 离散近似），逐片减均值口径，6 条 held-out 序列。
@@ -581,8 +693,6 @@ KSG(k=3) kNN 互信息，z-score 口径（逐片减均值除方差再合并）�
 1. lin1_obs(near σ=1)=0.075 ≈ T2=0.059（确认"抄邻居观测"测量一致）。
 2. lin3_gt(near σ=1)=0.300 ≈ T1=0.280 → **0.28 就是线性方法在 z 通道的理论天花板**。
 3. 递归 T3=0.104 ≈ lin3_obs=0.120 → **递归 ≈ 3片观测线性回归，未超过线性**。
-
-
 
 ### 5.21 内部量 K/Δ/p/μ 分布（P3-1）✅ 定案
 
@@ -607,8 +717,6 @@ KSG(k=3) kNN 互信息，z-score 口径（逐片减均值除方差再合并）�
    ⇒ 推翻 SSM-3 的"每片 ×0.60 是递归几何衰减"——μ 本身不衰减，corr 随 d 衰减是数据性质（ρ_z(Δz)=0.44/片）。
 
 **streak μ=1235 HU** 是骨头（|LI|>p90 抓的是骨缘），非异常。
-
-
 
 ### 5.22 P4-T1 held-out 重算 + P4-T6 空气区评估 ✅ 定案（均否定此前担心）
 
@@ -635,34 +743,49 @@ KSG(k=3) kNN 互信息，z-score 口径（逐片减均值除方差再合并）�
 → **"填塞窦腔"担心不成立**：空气区 MAE 比组织还低，几乎没有体素被填到组织水平。
 用户肉眼的"黑缝抬升"数值上找不到支持（可能是条纹视觉效应，或针对回填区）。
 
-**T2 GT 图像面板**：3 张 large/giant 代表片（002679/002906/001308）五联图
-（GT/Baseline/FIND-Net/\|差\|/>400HU 高亮），>400HU 大错集中在金属附近环带，
-从误差分布角度印证 FIND-NET-3（误差定位在 near）。图见 `docs/p4_results/gt_panel/`。
-
-
 ---
 
-## 6. 作废记录
+## 6. 作废与版本记录
 
 | 项 | 状态 |
 |---|---|
-| 含 8px 回填区的网络输出指标（三状态 FN 列、交叉点、旧 error_cdf） | ❌ 作废，统一改用 `tissue_mask` |
-| 金属窗口 $E_z$=1.25「片间抖振」 | ❌ 脚本坏版本；实际 0.900（过平滑） |
-| 「FIND-Net 在信息缺失处填充均值」 | ❌ 否证：比均值填充还差 5.3×（见 FIND-NET-5） |
-| 「先验增益从不失效」 | ⚠️ 修正为 **94.2%（146/155）**（见 FIND-NET-1） |
-| 「历史充分性是 what 质量的先决条件」 | ❌ 撤回（exp011 证伪） |
+| 扇束（ASTRA DD2FanProj）Baseline/LI/d_j/g | ❌ 作废（2026-11-20），代码已删 |
+| PSF small 1.5 / medium 2.0 / large 4.5 | ❌ 作废（2026-11-21），统一 6.0 |
+| 单切片 median 当 d_ref 的信息缺失数据 | ❌ 作废（分区退化） |
+| small 作短序列生成的数据 | ❌ 已修正为独立切片池 |
+| **含 8px 回填区的网络输出指标**（三状态 FN 列、交叉点 270、$E_z$=1.25、旧 error_cdf、`viz_four_sizes.png`） | ❌ 作废（2026-11-21），统一改用 `tissue_mask` |
+
+**回填污染的量级**（修正实证）：仅 8px 一环即可 —— large FN MAE 97.0→**56.8**、p99 2939→**305**、PSNR 18.6→**30.4**；交叉点从「≈270」变为「不存在」；分层 $E_z$ 1.250→**0.900**（「抖振」结论作废）、面内 HF 0.761→**0.697**。
+
+**口径 bug 的指纹**（可用来快速判定某张表是否中招）：
+- **z 频带「占比」不受影响**（逐柱整列计算，不经 mask）——新旧两次完全相同（0.397→0.167）
+- **绝对量受影响**（面内 HF、$E_z$、MAE 都在 mask 内求和）——旧版整体差 2.3 倍
+- 若某表里「占比与实际能量差 2 倍以上却占比一模一样」，就是 mask 错了
+
+---
 
 ## 7. 待补
 
 | 项 | 说明 |
 |---|---|
-| FIND-NET-1 的 155 片含 91 片训练病人 | 需限定 held-out 重算 |
-| 空气区（`gt < −500`）完全未评估 | 一整类"填塞窦腔"误差不可见 |
-| `streak` 区定义失效（抓到骨缘） | 需按"沿射线方向连通条纹"重定义 |
-| 残留条纹的**形状** | 需方向敏感度量 |
-| 条件互信息上界 | 现为线性天花板 |
+| 关2 三关验证 | 需按新口径复核 ratio |
+| complete-only 分层 | exp010 为混合类别；exp011 已按类别单列（$E_z$ 0.87 vs 1.05） |
+| Baseline 列（分层） | exp010 只算 GT vs OUT，未纳入 Baseline/FIND-Net 单列；cheap，可补 |
+| `freq_stage2.csv` | 仅在下次训练时可重记 |
+| exp008 机制臂 | 🔄 跑中（服务器端链条 chain2.sh 自动接力） |
+| 近环外径敏感性 | 30px 为经验值，未扫描 20/40/50 |
+| 条件互信息上界 | FIND-NET-4 给的是**线性**天花板；绝对上界（条件互信息）未算 |
+| streak 定义 | `\|LI\|>p90` 抓到骨缘而非条纹；待改为「沿射线方向连通条纹」 |
+
+---
 
 ## 8. 更新日志
 
-- **2026-11-23**：本仓首次收录 V2.2 baseline 阶段（FIND-NET-1~5 + SSM-1~3）；
-  全部路径改为仓内相对路径；仅保留本阶段数值。
+- **2026-11-21**：建立全量登记册；录入 exp009/010/011/012 与 stage2 全部关键数值；标注 Phase2 待重算项；
+  记录「回填区污染」的量级与作废范围。
+- **2026-11-21（Phase2 回填）**：5.6 三路频域确认不受口径影响（份额量，新旧一致）；
+  5.7 分层、5.8 历史截断全部换新口径；**$E_z$「抖振 1.25」作废 → 0.900（过平滑）**；
+  新增「口径 bug 的指纹」（占比不变 + 绝对量差 2.3 倍）；新增 exp011 文档。
+- **2026-11-22**：新增 §5.9（exp007 判负）、§5.10（FIND-NET-3 近环）、§5.11（FIND-NET-5 2D 极限与 z 上界）、
+  §5.12（FIND-NET-4 观测天花板）。**「FIND-Net 填充均值」假设作废** → 实际是「留下伪影、HF 能量 99×」。
+  新增产物索引 5 行、待补 3 条。

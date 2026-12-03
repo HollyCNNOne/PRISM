@@ -188,7 +188,8 @@ def run_pipeline(m_net, find_net, config, trainer, data_dir, sids, dev):
         res = forward_backward(m_net, th, config.d_ref, recursion=config.recursion,
                                observer=obs, gain_mode=config.gain_mode)
         out = trainer._final_output(res, dirty, masks, li_l)
-        fn_2d = [obs(dirty[z], z) for z in range(Z)]
+        # findnet 臂：LIct=LI（与 FIND-NET-1/2、可视化一致）；旧版 obs() 冷启动会传脏图当 LIct
+        fn_2d = [find_net.reconstruct(dirty[z], li_l[z], masks[z]) for z in range(Z)]
     m_net.train(); find_net.train()
     return (out[0, 0].cpu().numpy(),
             torch.stack(fn_2d, dim=2)[0, 0].cpu().numpy())

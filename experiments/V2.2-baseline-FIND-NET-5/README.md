@@ -10,7 +10,7 @@
 | 编号 | V2.2-baseline-FIND-NET-5 |
 | 状态 | ✅ 定案 |
 | 数据层 | 解析仿真（平行束 720 视角 / PSF σ=6.0） |
-| 一句话 | 检验「FIND-Net 在信息缺失处填充均值」——**否证**：它比均值填充还差 5.3 倍 |
+| 一句话 | 检验「FIND-Net 在信息缺失处填充均值」——**否证**：它去假成功、但结构没恢复 |
 
 ---
 
@@ -63,7 +63,7 @@
 |---|---|
 | `baseline` | 原始重建（观测本身） |
 | `mu_local` | `Gaussian(GT, σ=8)` |
-| `findnet` | 纯 2D（观测闭包冷启动调用一次） |
+| `findnet` | 纯 2D（`FIND-Net(LIct=LI)`） |
 | `ssm` | 完整管线 |
 | `zprior` | GT 的上一片（z 方向上界） |
 | `_blur_obs` | `Gaussian(Baseline, σ=4)`（观测能做到的最好低通） |
@@ -98,9 +98,9 @@ python prism_framework/prism/scripts/v22_mean_fill_test.py \
 
 **结论摘要（3 行，分析见 `RESEARCH_LOG.md` → F7）**
 
-1. near：FIND-Net MAE **185.1** vs μ_local **34.7** → **5.33×**；HF 能量 36,418 vs 21.9 → **1663×**。
-2. 方向是反的：它比均值填充更**粗糙**，不是更平滑。
-3. SSM 把 HF 能量压到 **2,946**（GT 2,850 的 1.03×），但 MAE 仍是 μ_local 的 **2.04×**。
+1. near：FIND-Net MAE **61.8** vs μ_local **34.7** → **1.78×**；HF 能量 2,246 ≈ GT 2,850（不是伪影）。
+2. 它把假条纹压掉了（去假成功），但结构没恢复（带限相关 0.091）。
+3. FIND-Net 与 SSM 都把 HF 压到 ≈GT（2,246 / 2,946），但相关仍 0.308 / 0.282 —— 去假不补真。
 
 **已知问题**
 
@@ -120,3 +120,4 @@ python prism_framework/prism/scripts/v22_mean_fill_test.py \
 | 2026-11-22 | v1：`μ_local` 误作判据、缺 baseline、corr 未打印、`_blur_obs` 键缺失崩溃 |
 | 2026-11-22 | v2：加 `baseline`/`_blur_obs`/`_gt_hf`，打印全部相关性，绘图包 try/except；定案 |
 | 2026-11-22 | 按三份文档分工重写为实验管理文档；标注 F7 编号 |
+| 2026-12-03 | findnet 臂冷启动→LI，重生成 `mean_fill.csv`，结论从"加伪影"改为"去假不补真" |

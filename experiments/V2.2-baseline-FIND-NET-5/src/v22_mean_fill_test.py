@@ -131,8 +131,8 @@ def run_pipeline(m_net, find_net, config, trainer, data_dir, sids, dev):
         res = forward_backward(m_net, th, config.d_ref, recursion=config.recursion,
                                observer=obs, gain_mode=config.gain_mode)
         out = trainer._final_output(res, dirty, masks, li_l)   # SSM 终输出
-        # 纯 2D 参照：观测闭包在冷启动下调用一次（μ_pred = 脏图），无任何递归先验
-        fn_2d = [obs(dirty[z], z) for z in range(Z)]
+        # 纯 2D 参照：LIct=LI（与 FIND-NET-1/2、可视化一致）；旧版 obs() 冷启动会传脏图当 LIct
+        fn_2d = [find_net.reconstruct(dirty[z], li_l[z], masks[z]) for z in range(Z)]
     m_net.train(); find_net.train()
     fn_out = torch.stack(fn_2d, dim=2)
     return out[0, 0].cpu().numpy(), fn_out[0, 0].cpu().numpy()

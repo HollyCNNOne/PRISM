@@ -29,9 +29,9 @@ experiments/<编号>/
 |---|---|---|
 | [V2.2-baseline-FIND-NET-1](experiments/V2.2-baseline-FIND-NET-1/README.md) | 误差**多大**：去掉哪两类伪影 + 性能由什么决定 | 无金属 40 片 82.0→49.9（1.64×）；FN/地板 0.333→0.785；**94.2% 优于干净重建** |
 | [V2.2-baseline-FIND-NET-2](experiments/V2.2-baseline-FIND-NET-2/README.md) | 误差**长什么样**：分布形状 | **尖峰重尾**：p50 比 0.34~0.69 全程更好，**p99 在 large/giant 反超 1.17 / 1.49** |
-| [V2.2-baseline-FIND-NET-3](experiments/V2.2-baseline-FIND-NET-3/README.md) | 误差**在哪里**：空间定位 | **金属外 8–30px 环带**：带限相关 0.100、边缘 3.48×、方向余弦 0.29、SSIM l 0.44 |
+| [V2.2-baseline-FIND-NET-3](experiments/V2.2-baseline-FIND-NET-3/README.md) | 误差**在哪里**：空间定位 | **金属外 8–30px 环带**：带限相关 0.091、边缘 1.12×、方向余弦 0.32、SSIM l 0.70（去假成功、补真无效） |
 | [V2.2-baseline-FIND-NET-4](experiments/V2.2-baseline-FIND-NET-4/README.md) | 失败**为什么**：观测端天花板（不跑网络） | 观测高频相关 **0.054**、携带 **99.34×** 能量；streak 0.824 / far 0.427–0.941 |
-| [V2.2-baseline-FIND-NET-5](experiments/V2.2-baseline-FIND-NET-5/README.md) | 「填充均值」假设的检验 | **否证**：FIND-Net 185.1 vs μ_local 34.7（差 5.3×）——是加伪影，不是抹平 |
+| [V2.2-baseline-FIND-NET-5](experiments/V2.2-baseline-FIND-NET-5/README.md) | 「填充均值」假设的检验 | **否证**：FIND-Net 61.8 vs μ_local 34.7（差 1.78×）——去假成功、结构没恢复 |
 
 ## 二、SSM 机制诊断（SSM-1 ~ -3）
 
@@ -46,8 +46,8 @@ experiments/<编号>/
 ## 一条线读下来
 
 1. **2D 在近环没有信息**（FIND-NET-4：相关 0.054、99.34× 假能量）
-2. **失败是「假」不是「糊」**（FIND-NET-3），**且集中在贴金属的 8–30px**
-3. **不是"填充均值"**（FIND-NET-5：比均值填充还差 5.3×）
+2. **去假成功、补真无效**（FIND-NET-3），**且集中在贴金属的 8–30px**
+3. **不是"填充均值"**（FIND-NET-5：差 1.78×，但也没留伪影）
 4. **唯一剩下的通道是 z**（0.280，但只有 z-稳定结构）
 5. **现有递归只取到 40%**（SSM-1），**因为传递每片 ×0.6**（SSM-3）
 6. **改损失函数无效**（SSM-2：赢 14/21 项，唯独输掉靶心）

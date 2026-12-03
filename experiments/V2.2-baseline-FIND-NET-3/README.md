@@ -66,7 +66,7 @@
 
 | 臂 | 定义 |
 |---|---|
-| `findnet` | 纯 2D：观测闭包冷启动调用一次（μ_pred = 脏图），无递归先验 |
+| `findnet` | 纯 2D：`FIND-Net(CT_ma=脏图, LIct=LI)`，无递归先验 |
 | `ssm` | 完整管线（融合先验 + 金属回填） |
 
 **四把与 MAE 正交的尺子**
@@ -84,7 +84,7 @@
 |---|---|
 | `results/tables/clinical_metrics.csv` | 三区 × 两臂 × 四度量全量 |
 | `results/figures/clinical_metrics.png` | ① 带限相关 vs 尺度 ／ ② 边缘保持 ／ ③ SSIM 结构项 |
-| `results/figures/near_ring_viz.png` | 整片四联 + 误差行（青线=环带边界，红线=金属核） |
+| `results/figures/near_ring_viz_v2.png` | 整片四联 + 误差行（青线=环带边界，红线=金属核）LIct=LI |
 | `results/figures/near_ring_zoom.png` | 金属局部放大（条纹 → 减轻 → 抹平成均匀灰） |
 
 本地镜像：`results/figures/`
@@ -112,8 +112,8 @@ python prism_framework/prism/scripts/viz_near_ring.py \
 
 **结论摘要（3 行，分析见 `RESEARCH_LOG.md` → V2.2-baseline-FIND-NET-3）**
 
-1. 只有 near 塌：带限相关 σ=1 **0.100**（far 0.803 / streak 0.844），σ=16 仍只有 0.265。
-2. 形态是「假」：梯度 **3.480×**、方向余弦 **0.292**、SSIM `l` **0.442**。
+1. 只有 near 塌：带限相关 σ=1 **0.091**（far 0.808 / streak 0.847），σ=16 仍只有 0.295。
+2. 去假成功、结构没恢复：梯度 **1.119×**、方向余弦 **0.317**、SSIM `l` **0.704**。
 3. 失败位置 = 观测被摧毁的位置（该区观测相关 **0.054**、**99.34×** 假能量）。
 
 **已知问题**
@@ -126,7 +126,7 @@ python prism_framework/prism/scripts/viz_near_ring.py \
 | 4 | 区域是**几何定义**，未与物理量 `d_j` 对齐 | ⬜ |
 | 5 | 无 Baseline 列的带限相关（"far 好"只是相对 GT） | ⬜ |
 | 6 | 残留条纹的**形状**未测（指标对方向不敏感） | ⬜ **TODO T5（重点）** |
-| 7 | 本臂的 LIct 用脏图自身，与 -1 用 LI 不一致 | 已注明，不可横向比 |
+| 7 | （已解决 2026-12-03）findnet 臂 LIct 改用 LI，与 -1/-2 口径一致 | ✅ |
 
 ## 9. 变更记录
 
@@ -136,3 +136,4 @@ python prism_framework/prism/scripts/viz_near_ring.py \
 | 2026-11-22 | 重新定位为「近环区域考察」→ 目录 `exp014_near_ring_region` |
 | 2026-11-22 | 改名 `V2.2-baseline-FIND-NET-3`，定位收敛为「失败在哪里」 |
 | 2026-11-22 | 按三份文档分工重写为实验管理文档（分析移至 RESEARCH_LOG） |
+| 2026-12-03 | findnet 臂（定量 + 配图）原冷启动（LIct=脏图）→ 全部改用 LI；删除旧冷启动数据/图，重生成 `clinical_metrics.csv`、`near_ring_viz_v2.png`、`near_ring_zoom.png` |
