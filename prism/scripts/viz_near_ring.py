@@ -67,7 +67,7 @@ def run(m_net, find_net, config, trainer, data_dir, sids, dev):
         res = forward_backward(m_net, th, config.d_ref, recursion=config.recursion,
                                observer=obs, gain_mode=config.gain_mode)
         out = trainer._final_output(res, dirty, masks, li_l)
-        fn = torch.stack([find_net.reconstruct(dirty[z], li_l[z], masks[z]) for z in range(Z)], dim=2)
+        fn = torch.stack([trainer._backfill(find_net.reconstruct(dirty[z], li_l[z], masks[z]), dirty[z], masks[z]) for z in range(Z)], dim=2)
     m_net.train(); find_net.train()
     return out[0, 0].cpu().numpy(), fn[0, 0, :Z].cpu().numpy()
 

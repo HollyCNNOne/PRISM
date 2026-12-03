@@ -61,8 +61,8 @@ def run_sequence(m, fn, conf, tr, data_dir, sids, dev):
         res = forward_backward(m, th, conf.d_ref, recursion=conf.recursion,
                                observer=obs, gain_mode=conf.gain_mode)
         ssm = tr._final_output(res, dirty, masks, li_l)
-        # FIND-Net 列：用 LI（线性插值 MAR）当 LIct，与实验数据（FIND-NET-1/2）一致
-        fn2d = torch.stack([fn.reconstruct(dirty[z], li_l[z], masks[z]) for z in range(Z)], dim=2)
+        # FIND-Net 列：用 LI（线性插值 MAR）当 LIct，与实验数据（FIND-NET-1/2）一致；金属区回填 Baseline
+        fn2d = torch.stack([tr._backfill(fn.reconstruct(dirty[z], li_l[z], masks[z]), dirty[z], masks[z]) for z in range(Z)], dim=2)
     m.train(); fn.train()
     return ssm[0, 0].cpu().numpy(), fn2d[0, 0].cpu().numpy()
 
