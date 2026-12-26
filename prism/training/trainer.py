@@ -20,6 +20,7 @@ import torch.nn.functional as F
 from ..recursion.algorithm1 import forward_backward
 from ..kalman.state import KalmanState, total_precision
 from ..models.find_net import FINDNet, FINDNetArgs
+from ..models.oracle_prior import oracle_prior_np
 from ..utils.normalize import compute_d_ref
 from ..utils.config import SSMConfig
 from . import losses
@@ -34,8 +35,9 @@ class SSMTrainer:
         self.optimizer = optimizer
         # 递归循环定案：下游 = 真实 FIND-Net（替代旧 R_θ 3 层 conv 替身）。
         # r_theta 参数仅向后兼容旧诊断脚本（存引用，train_step 不再用它）。
+        _use_prior = (self.config.prior_mode not in (None, "none"))
         self.find_net = (find_net if find_net is not None
-                         else FINDNet(FINDNetArgs()).to(device))
+                         else FINDNet(FINDNetArgs(use_prior=_use_prior)).to(device))
         self.r_theta = r_theta
 
     def parameters(self):
@@ -95,7 +97,7 @@ class SSMTrainer:
             return self.m_net.fixed_trust.expand_as(mu_fused)
         raise ValueError(f"未知 trust_mode: {mode!r}")
 
-    def _reconstruct(self, dirty_z, mu, mask):
+    def _reconstruct(self, dirty_z, mu, mask, prior=None):
         """FIND-Net 前向的「整网」梯度检查点（观测与最终输出共用）。
 
         两层检查点配合（缺一在 512×512 联合训练都会 OOM）：
@@ -106,7 +108,7 @@ class SSMTrainer:
         （~170MB/次，2Z 次 ≈ 5GB@Z=16）不检查点，保持实现简单。
         """
         return torch.utils.checkpoint.checkpoint(
-            self.find_net.reconstruct, dirty_z, mu, mask, use_reentrant=False)
+            self.find_net.reconstruct, dirty_z, mu, mask, prior, use_reentrant=False)
 
     def _lict(self, mu, li_z):
         """FIND-Net 的 LIct 输入（A2 去先验）：默认 μ（SSM 先验）；"li" 时用经典 LI-MAR。"""
@@ -114,12 +116,13 @@ class SSMTrainer:
             return li_z
         return mu
 
-    def _observer(self, dirty, masks, li=None):
-        """FIND-Net 观测闭包：μ_pred → x̂_z = FIND-Net(CT_ma=脏图, LIct=μ_pred|LI, Mask)。"""
+    def _observer(self, dirty, masks, li=None, priors=None):
+        """FIND-Net 观测闭包：μ_pred → x̂_z = FIND-Net(CT_ma=脏图, LIct=μ_pred|LI, Mask, prior)。"""
         def obs(mu_pred, z):
             mask = masks[z] if masks is not None else None
             lict = self._lict(mu_pred, li[z] if li is not None else None)
-            return self._reconstruct(dirty[z], lict, mask)
+            prior = priors[z] if priors is not None else None
+            return self._reconstruct(dirty[z], lict, mask, prior)
         return obs
 
     def _backfill(self, pred, baseline, metal_mask):
@@ -137,7 +140,7 @@ class SSMTrainer:
         dil = F.max_pool2d(binm, kernel_size=k, stride=1, padding=r)
         return (1.0 - dil) * pred + dil * baseline
 
-    def _final_output(self, res, dirty, masks, li=None):
+    def _final_output(self, res, dirty, masks, li=None, priors=None):
         """FIND-Net 唯一输出 x̂_z（L_down 监督对象），[B, 1, Z, H, W]，含 v1.3 金属回填。
 
         双向：先融合 SSM 后验 μ_post（精度加权），再 FIND-Net(脏图, 融合 μ|LI, Mask) ——
@@ -151,7 +154,8 @@ class SSMTrainer:
             for z in range(len(mu_fused)):
                 mask = masks[z] if masks is not None else None
                 lict = self._lict(mu_fused[z], li[z] if li is not None else None)
-                pred = self._reconstruct(dirty[z], lict, mask)
+                prior = priors[z] if priors is not None else None
+                pred = self._reconstruct(dirty[z], lict, mask, prior)
                 xs.append(self._backfill(pred, dirty[z], mask))
             return self._stack(xs)
         # 非双向：循环内 FIND-Net 输出，同样回填
@@ -160,6 +164,19 @@ class SSMTrainer:
             mask = masks[z] if masks is not None else None
             xs.append(self._backfill(res.fwd_x_hats[z], dirty[z], mask))
         return self._stack(xs)                                 # [B,1,Z,H,W]
+
+    def _oracle_priors(self, X_clean):
+        """阶段 0：从 GT（X_clean）派生 oracle 结构先验，逐片 [B,1,H,W]（[0,255] 域）。
+
+        X_clean: [B, Z, 1, H, W]（HU）。config.prior_mode ∈ {none, edge, hpass, midlow}。
+        返回 None 或 [Z] 个 [B,1,H,W] tensor（已 detach，不参与梯度）。
+        """
+        mode = self.config.prior_mode
+        if mode in (None, "none"):
+            return None
+        p = oracle_prior_np(X_clean.detach().cpu().numpy(), mode)      # [B,Z,1,H,W]
+        p = torch.from_numpy(p).to(self.device).permute(0, 2, 1, 3, 4)  # [B,1,Z,H,W]
+        return [p[:, :, z] for z in range(p.shape[2])]
 
     def train_step(self, thetas, X_clean, metal_mask, x_hat, clip_grad: float = 0.0, li=None):
         """一个体的训练步（递归循环：FIND-Net 在循环内，观测 = FIND-Net 输出）。
@@ -181,7 +198,8 @@ class SSMTrainer:
                  if metal_mask_4d is not None else None)
         li_4d = li.permute(0, 2, 1, 3, 4) if li is not None else None
         li_list = ([li_4d[:, :, z] for z in range(Z)] if li_4d is not None else None)
-        observer = self._observer(dirty, masks, li_list)
+        priors = self._oracle_priors(X_clean)
+        observer = self._observer(dirty, masks, li_list, priors)
 
         # 冷启动暖启动（Stage 2 短序列强拉收敛）：S0.μ 用首片观测而非全零。
         if self.config.cold_start_init == "obs":
@@ -213,7 +231,7 @@ class SSMTrainer:
         q_loss = losses.q_supervision_loss(log_q, q_target, mask)
 
         # 3. L_down：FIND-Net 唯一输出 x̂_z ≈ X_clean（去伪影，主）
-        x_hat_z = self._final_output(res, dirty, masks, li_list)   # [B,1,Z,H,W]
+        x_hat_z = self._final_output(res, dirty, masks, li_list, priors)   # [B,1,Z,H,W]
         self.last_down_parts = losses.downstream_reconstruction_parts(
             x_hat_z, X_clean, loss_metal_mask, zfreq_gain=self.config.zfreq_gain)
         _mse, _ssim, _grad = self.last_down_parts

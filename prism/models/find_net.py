@@ -255,7 +255,7 @@ class Mnet(nn.Module):
         self.layer = self.make_resblock(self.T, ratio_index=ratio_index)
         tau0 = torch.Tensor([0.5])
         self.tau_const = tau0.unsqueeze(0).unsqueeze(0).unsqueeze(0).expand(
-            -1, self.channels, -1, -1)
+            -1, self.channels, -1, -1).contiguous()
         self.tau = nn.Parameter(self.tau_const, requires_grad=True)  # for sparsity
 
     def make_resblock(self, T, ratio_index):
@@ -341,6 +341,8 @@ class FINDNetArgs:
     # v2.0-HiFi：在最后一个 Xnet 的特征上接 HiFi 刻画块（频域分家 + 内容门控），
     # 增强 FIND-Net 对「预测组织高频」的刻画能力。默认 False = v1.3 基线。
     use_hifi: bool = False
+    # 阶段 0：oracle 结构先验额外输入通道（prior_fuse 1×1 卷积融合进 LIct 路径）。
+    use_prior: bool = False
 
 
 _KERNEL_NPY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "init_kernel.npy")
@@ -382,7 +384,7 @@ class FINDNet(nn.Module):
         # 初始化 X/Q 的 3×3 均值滤波
         filter = torch.FloatTensor([[1.0, 1.0, 1.0], [1.0, 1.0, 1.0], [1.0, 1.0, 1.0]]) / 9
         filter = filter.unsqueeze(0).unsqueeze(0)
-        self.K_q_const = filter.expand(self.num_Q, 1, -1, -1)  # [num_Q, 1, 3, 3]
+        self.K_q_const = filter.expand(self.num_Q, 1, -1, -1).contiguous()  # [num_Q, 1, 3, 3]
         self.K_q = nn.Parameter(self.K_q_const, requires_grad=True)
 
         self.proxNet_X_0 = Xnet(args, ratio_index=0)
@@ -395,6 +397,8 @@ class FINDNet(nn.Module):
 
         # v2.0-HiFi：最后一个 Xnet 输出的特征（num_Q+1 通道）上接刻画块
         self.hifi = HiFiCarve(self.num_Q + 1) if args.use_hifi else None
+        # 阶段 0：oracle 先验融合（2ch→1ch 1×1 卷积，输入 [LIct, prior]，prior 已在 [0,255]）。
+        self.prior_fuse = nn.Conv2d(2, 1, 1) if args.use_prior else None
 
     def make_Xnet(self, iters, args):
         return nn.Sequential(*[Xnet(args, ratio_index=i) for i in range(iters)])
@@ -404,7 +408,7 @@ class FINDNet(nn.Module):
 
     def make_eta(self, iters, const):
         const_dimadd = const.unsqueeze(0)
-        const_f = const_dimadd.expand(iters, -1)
+        const_f = const_dimadd.expand(iters, -1).contiguous()
         return nn.Parameter(data=const_f, requires_grad=True)
 
     def _px(self, module, x):
@@ -416,7 +420,7 @@ class FINDNet(nn.Module):
             return torch.utils.checkpoint.checkpoint(module, x, use_reentrant=False)
         return module(x)
 
-    def forward(self, CT_ma, LIct, Mask):
+    def forward(self, CT_ma, LIct, Mask, prior=None):
         # CT_ma / LIct / Mask: [B, 1, H, W]（HU；Mask 1=金属，0=非金属，与全库数据契约一致）。
         # v1.1-scale：标准化翻译服（入）——HU → [0,1] → clip → ×255 → [0,255]，
         # 完全对齐官方 FIND-Net 输入动态范围（dataset.py: (x+1500)/5000 → clip[0,1] → *255）。
@@ -431,8 +435,13 @@ class FINDNet(nn.Module):
         ListA = []
         ListM = []
         input = CT_ma
-        Q00 = F.conv2d(LIct, self.K_q, stride=1, padding=1)  # 对偶变量 Q
-        input_ini = torch.cat((LIct, Q00), dim=1)
+        lict_in = LIct
+        if prior is not None and self.prior_fuse is not None:
+            # oracle 结构先验（已外部归一化到 [0,255]，与 LIct 同域）作为额外输入通道，
+            # 经 1×1 卷积与 LIct 融合后进入 X0/Q0 初始化。
+            lict_in = self.prior_fuse(torch.cat((LIct, prior), dim=1))
+        Q00 = F.conv2d(lict_in, self.K_q, stride=1, padding=1)  # 对偶变量 Q
+        input_ini = torch.cat((lict_in, Q00), dim=1)
         XQ_ini = self._px(self.proxNet_X_0, input_ini)
         X0 = XQ_ini[:, :1, :, :]
         Q0 = XQ_ini[:, 1:, :, :]
@@ -489,7 +498,7 @@ class FINDNet(nn.Module):
         ListX.append(X)
         return X0, ListX, ListA
 
-    def reconstruct(self, CT_ma, LIct, Mask):
+    def reconstruct(self, CT_ma, LIct, Mask, prior=None):
         """PRISM 接口：返回最终重建 x̂_z = ListX[-1]（唯一输出），反归一化回 HU。"""
-        X = self.forward(CT_ma, LIct, Mask)[1][-1]
+        X = self.forward(CT_ma, LIct, Mask, prior)[1][-1]
         return X / HU_INPUT_SCALE * HU_NORM_SCALE - HU_NORM_OFFSET

@@ -45,6 +45,7 @@ from prism.models.find_net_gf import FINDNet as FINDNetGF, FINDNetArgs as FINDNe
 from prism.models.r_theta import HU_SCALE
 from prism.training.trainer import SSMTrainer
 from prism.utils.config import SSMConfig
+from prism.models.oracle_prior import oracle_prior_np
 
 
 def _sample_idx(sid):
@@ -273,6 +274,13 @@ def main():
                     help="checkpoint 输出路径（None=默认 data_dir/ssm_stage2.pt；消融矩阵每臂一个）")
     ap.add_argument("--resume-findnet", default=None,
                     help="Stage 1 产出的 find_net checkpoint（暖启动）")
+    ap.add_argument("--resume", default=None,
+                    help="完整 ssm_stage2 checkpoint（含 model+find_net，阶段 0 暖启动）")
+    ap.add_argument("--prior-mode", default="none",
+                    choices=["none", "edge", "hpass", "midlow"],
+                    help="阶段 0：oracle 结构先验额外输入通道（none=关）")
+    ap.add_argument("--freeze-ssm", action="store_true",
+                    help="阶段 0：冻结 SSM（m_net），仅训练 FIND-Net + prior_fuse（隔离变量）")
     ap.add_argument("--gf", action="store_true",
                     help="v2.2：FIND-Net 用 GF 版（FourierUnit 加可学习 Gaussian 带通）")
     ap.add_argument("--freq-record", action="store_true",
@@ -338,10 +346,17 @@ def main():
                      use_velocity=not args.no_velocity,
                      shadow_r0=args.shadow_r0,
                      use_z_curvature=args.use_z_curvature).to(args.device)
-    find_net = (FINDNetGF(FINDNetArgsGF()) if args.gf else FINDNet(FINDNetArgs())).to(args.device)
-    if args.resume_findnet:
+    find_net = (FINDNetGF(FINDNetArgsGF()) if args.gf
+                else FINDNet(FINDNetArgs(use_prior=(args.prior_mode != "none")))).to(args.device)
+    if args.resume:
+        ck = torch.load(args.resume, map_location=args.device, weights_only=False)
+        m_net.load_state_dict(ck["model"])
+        find_net.load_state_dict(ck["find_net"], strict=False)  # prior_fuse 为新参数
+        print(f"[load] 完整 checkpoint {args.resume}（m_net strict / find_net strict=False）",
+              flush=True)
+    elif args.resume_findnet:
         ck = torch.load(args.resume_findnet, map_location=args.device, weights_only=False)
-        find_net.load_state_dict(ck["find_net"])
+        find_net.load_state_dict(ck["find_net"], strict=False)
         print(f"[load] find_net from {args.resume_findnet} (epoch {ck['config'].get('epoch')})",
               flush=True)
 
@@ -357,12 +372,19 @@ def main():
                        findnet_lict_source=args.findnet_lict,
                        binarize_mask=args.binarize_mask,
                        mask_bin_thr=args.mask_bin_thr,
-                       loss_include_metal=args.loss_include_metal)
+                       loss_include_metal=args.loss_include_metal,
+                       prior_mode=args.prior_mode)
     trainer = SSMTrainer(m_net, config, device=args.device, find_net=find_net)
-    opt = torch.optim.Adam([
-        {"params": m_net.parameters(), "lr": args.lr},
-        {"params": find_net.parameters(), "lr": args.findnet_lr},
-    ], lr=args.lr)
+    if args.freeze_ssm:
+        m_net.requires_grad_(False)
+        opt = torch.optim.Adam([{"params": find_net.parameters(), "lr": args.findnet_lr}],
+                               lr=args.findnet_lr)
+        print("[model] 冻结 SSM：仅训练 FIND-Net（含 prior_fuse）", flush=True)
+    else:
+        opt = torch.optim.Adam([
+            {"params": m_net.parameters(), "lr": args.lr},
+            {"params": find_net.parameters(), "lr": args.findnet_lr},
+        ], lr=args.lr)
     trainer.optimizer = opt
     print(f"[model] MNetwork(nb={args.nb}) + FINDNet, cold_start_init={args.cold_start_init}, "
           f"recursion={args.recursion} use_velocity={not args.no_velocity} "
@@ -406,7 +428,9 @@ def main():
                 "use_z_curvature": args.use_z_curvature,
                 "zfreq_gain": args.zfreq_gain,
                 "suff_r_hi": args.suff_r_hi,
-                "backfill_r": args.backfill_r}
+                "backfill_r": args.backfill_r,
+                "prior_mode": args.prior_mode,
+                "freeze_ssm": args.freeze_ssm}
 
     # ---- 收敛监控（held-out 非金属 MAE）----
     eval_specs, best_eval, bad_cnt = [], float("inf"), 0
@@ -443,7 +467,11 @@ def main():
             mask = mask.to(args.device)
             target = target.to(args.device)
             opt.zero_grad()
-            x_hat = find_net.reconstruct(ct_ma, lict, mask)
+            prior = (None if args.prior_mode == "none"
+                     else torch.from_numpy(
+                         oracle_prior_np(target.detach().cpu().numpy(), args.prior_mode)
+                     ).to(args.device))
+            x_hat = find_net.reconstruct(ct_ma, lict, mask, prior)
             loss = masked_mse(x_hat, target, mask)
             if not torch.isfinite(loss):
                 print(f"[NaN] step={step} B loss={loss.item()}", flush=True)
