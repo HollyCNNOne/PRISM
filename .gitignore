@@ -7,6 +7,9 @@ __pycache__/
 *.log
 *.pth
 *.pt
+
+# V3 阶段小体积权重（<6MB）入库方便复现；其余 .pt 仍忽略
+!checkpoints/v3/*.pt
 logs/
 runs/
 
