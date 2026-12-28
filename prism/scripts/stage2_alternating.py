@@ -278,6 +278,8 @@ def main():
                     help="完整 ssm_stage2 checkpoint（含 model+find_net，阶段 0 暖启动）")
     ap.add_argument("--resume-jepa", default=None,
                     help="预训练的 EdgePredictor 权重（prior_mode=jepa 时加载）")
+    ap.add_argument("--freeze-jepa", action="store_true",
+                    help="冻结 jepa（用预训练 EdgePredictor 当固定先验，只训 FIND-Net；步骤 2 注入+训练）")
     ap.add_argument("--prior-mode", default="none",
                     choices=["none", "edge", "hpass", "midlow", "jepa"],
                     help="阶段 0/1：oracle 结构先验（none/edge/hpass/midlow）或 JEPA EdgePredictor（jepa）")
@@ -381,13 +383,17 @@ def main():
         ck = torch.load(args.resume_jepa, map_location=args.device, weights_only=False)
         trainer.jepa.load_state_dict(ck["jepa"])
         print(f"[load] jepa from {args.resume_jepa}", flush=True)
+    _jepa_trainable = trainer.jepa is not None and not args.freeze_jepa
+    if args.freeze_jepa and trainer.jepa is not None:
+        trainer.jepa.requires_grad_(False)
     _jepa_grp = ([{"params": trainer.jepa.parameters(), "lr": args.findnet_lr}]
-                 if trainer.jepa is not None else [])
+                 if _jepa_trainable else [])
     if args.freeze_ssm:
         m_net.requires_grad_(False)
         opt = torch.optim.Adam([{"params": find_net.parameters(), "lr": args.findnet_lr}] + _jepa_grp,
                                lr=args.findnet_lr)
-        print("[model] 冻结 SSM：仅训练 FIND-Net（含 prior_fuse/jepa）", flush=True)
+        print("[model] 冻结 SSM：" + ("冻结 jepa，" if args.freeze_jepa else "") +
+              "训练 FIND-Net（含 prior_fuse/jepa）", flush=True)
     else:
         opt = torch.optim.Adam([
             {"params": m_net.parameters(), "lr": args.lr},
