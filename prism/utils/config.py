@@ -66,4 +66,4 @@ class SSMConfig:
     shadow_r0: float = 1.0 / 9.0
     zfreq_gain: float = 0.0      # exp008：L_down 按 GT 的 z 高频加权（0=关）
     suff_r_hi: float = 9.0
-    prior_mode: str = "none"   # 阶段 0：oracle 结构先验（"none"|"edge"|"hpass"|"midlow"），none=关
+    prior_mode: str = "none"   # 阶段 0/1：先验——"none"|"edge"|"hpass"|"midlow"（oracle，GT 派生）|"jepa"（EdgePredictor 从 μ_pred 学到的结构先验）

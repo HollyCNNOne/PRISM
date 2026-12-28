@@ -276,9 +276,11 @@ def main():
                     help="Stage 1 产出的 find_net checkpoint（暖启动）")
     ap.add_argument("--resume", default=None,
                     help="完整 ssm_stage2 checkpoint（含 model+find_net，阶段 0 暖启动）")
+    ap.add_argument("--resume-jepa", default=None,
+                    help="预训练的 EdgePredictor 权重（prior_mode=jepa 时加载）")
     ap.add_argument("--prior-mode", default="none",
-                    choices=["none", "edge", "hpass", "midlow"],
-                    help="阶段 0：oracle 结构先验额外输入通道（none=关）")
+                    choices=["none", "edge", "hpass", "midlow", "jepa"],
+                    help="阶段 0/1：oracle 结构先验（none/edge/hpass/midlow）或 JEPA EdgePredictor（jepa）")
     ap.add_argument("--freeze-ssm", action="store_true",
                     help="阶段 0：冻结 SSM（m_net），仅训练 FIND-Net + prior_fuse（隔离变量）")
     ap.add_argument("--gf", action="store_true",
@@ -375,16 +377,22 @@ def main():
                        loss_include_metal=args.loss_include_metal,
                        prior_mode=args.prior_mode)
     trainer = SSMTrainer(m_net, config, device=args.device, find_net=find_net)
+    if args.resume_jepa and trainer.jepa is not None:
+        ck = torch.load(args.resume_jepa, map_location=args.device, weights_only=False)
+        trainer.jepa.load_state_dict(ck["jepa"])
+        print(f"[load] jepa from {args.resume_jepa}", flush=True)
+    _jepa_grp = ([{"params": trainer.jepa.parameters(), "lr": args.findnet_lr}]
+                 if trainer.jepa is not None else [])
     if args.freeze_ssm:
         m_net.requires_grad_(False)
-        opt = torch.optim.Adam([{"params": find_net.parameters(), "lr": args.findnet_lr}],
+        opt = torch.optim.Adam([{"params": find_net.parameters(), "lr": args.findnet_lr}] + _jepa_grp,
                                lr=args.findnet_lr)
-        print("[model] 冻结 SSM：仅训练 FIND-Net（含 prior_fuse）", flush=True)
+        print("[model] 冻结 SSM：仅训练 FIND-Net（含 prior_fuse/jepa）", flush=True)
     else:
         opt = torch.optim.Adam([
             {"params": m_net.parameters(), "lr": args.lr},
             {"params": find_net.parameters(), "lr": args.findnet_lr},
-        ], lr=args.lr)
+        ] + _jepa_grp, lr=args.lr)
     trainer.optimizer = opt
     print(f"[model] MNetwork(nb={args.nb}) + FINDNet, cold_start_init={args.cold_start_init}, "
           f"recursion={args.recursion} use_velocity={not args.no_velocity} "
@@ -467,10 +475,14 @@ def main():
             mask = mask.to(args.device)
             target = target.to(args.device)
             opt.zero_grad()
-            prior = (None if args.prior_mode == "none"
-                     else torch.from_numpy(
-                         oracle_prior_np(target.detach().cpu().numpy(), args.prior_mode)
-                     ).to(args.device))
+            if args.prior_mode == "jepa":
+                prior = trainer.jepa(lict) * 255.0
+            elif args.prior_mode == "none":
+                prior = None
+            else:
+                prior = torch.from_numpy(
+                    oracle_prior_np(target.detach().cpu().numpy(), args.prior_mode)
+                ).to(args.device)
             x_hat = find_net.reconstruct(ct_ma, lict, mask, prior)
             loss = masked_mse(x_hat, target, mask)
             if not torch.isfinite(loss):

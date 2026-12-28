@@ -21,6 +21,7 @@ from ..recursion.algorithm1 import forward_backward
 from ..kalman.state import KalmanState, total_precision
 from ..models.find_net import FINDNet, FINDNetArgs
 from ..models.oracle_prior import oracle_prior_np
+from ..models.jepa import EdgePredictor
 from ..utils.normalize import compute_d_ref
 from ..utils.config import SSMConfig
 from . import losses
@@ -38,11 +39,17 @@ class SSMTrainer:
         _use_prior = (self.config.prior_mode not in (None, "none"))
         self.find_net = (find_net if find_net is not None
                          else FINDNet(FINDNetArgs(use_prior=_use_prior)).to(device))
+        # 主线 A 阶段 1：JEPA EdgePredictor（从 μ_pred 学到的结构先验）。prior_mode="jepa" 时启用。
+        self.jepa = (EdgePredictor().to(device)
+                     if self.config.prior_mode == "jepa" else None)
         self.r_theta = r_theta
 
     def parameters(self):
-        """M 网络 + FIND-Net 的全部可训练参数（优化器 / 梯度裁剪共用）。"""
-        return list(self.m_net.parameters()) + list(self.find_net.parameters())
+        """M 网络 + FIND-Net + JEPA（若启用）的全部可训练参数（优化器 / 梯度裁剪共用）。"""
+        ps = list(self.m_net.parameters()) + list(self.find_net.parameters())
+        if self.jepa is not None:
+            ps += list(self.jepa.parameters())
+        return ps
 
     @staticmethod
     def freeze_d_ref(config, d_j_maps) -> float:
@@ -121,7 +128,10 @@ class SSMTrainer:
         def obs(mu_pred, z):
             mask = masks[z] if masks is not None else None
             lict = self._lict(mu_pred, li[z] if li is not None else None)
-            prior = priors[z] if priors is not None else None
+            if self.config.prior_mode == "jepa":
+                prior = self._jepa_prior(mu_pred)
+            else:
+                prior = priors[z] if priors is not None else None
             return self._reconstruct(dirty[z], lict, mask, prior)
         return obs
 
@@ -154,7 +164,10 @@ class SSMTrainer:
             for z in range(len(mu_fused)):
                 mask = masks[z] if masks is not None else None
                 lict = self._lict(mu_fused[z], li[z] if li is not None else None)
-                prior = priors[z] if priors is not None else None
+                if self.config.prior_mode == "jepa":
+                    prior = self._jepa_prior(mu_fused[z])
+                else:
+                    prior = priors[z] if priors is not None else None
                 pred = self._reconstruct(dirty[z], lict, mask, prior)
                 xs.append(self._backfill(pred, dirty[z], mask))
             return self._stack(xs)
@@ -165,6 +178,10 @@ class SSMTrainer:
             xs.append(self._backfill(res.fwd_x_hats[z], dirty[z], mask))
         return self._stack(xs)                                 # [B,1,Z,H,W]
 
+    def _jepa_prior(self, mu):
+        """JEPA：从 SSM 先验 μ_pred 预测 edge 结构图 ŝ，[0,1]→[0,255] 对齐 prior_fuse 域。"""
+        return self.jepa(mu) * 255.0
+
     def _oracle_priors(self, X_clean):
         """阶段 0：从 GT（X_clean）派生 oracle 结构先验，逐片 [B,1,H,W]（[0,255] 域）。
 
@@ -172,7 +189,7 @@ class SSMTrainer:
         返回 None 或 [Z] 个 [B,1,H,W] tensor（已 detach，不参与梯度）。
         """
         mode = self.config.prior_mode
-        if mode in (None, "none"):
+        if mode in (None, "none", "jepa"):   # jepa 的 ŝ 在 observer 里从 μ_pred 现算，不预计算
             return None
         p = oracle_prior_np(X_clean.detach().cpu().numpy(), mode)      # [B,Z,1,H,W]
         p = torch.from_numpy(p).to(self.device).permute(0, 2, 1, 3, 4)  # [B,1,Z,H,W]
