@@ -25,9 +25,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import torch
+
 from ..kalman.state import KalmanState
 from ..kalman.fuse import fuse
-from ..models.m_network import MNetwork, MU_MIN, MU_MAX
+from ..models.m_network import MNetwork, MU_MIN, MU_MAX, PredictOut
 
 
 @dataclass
@@ -76,6 +78,27 @@ def _effective_gain(m_net, pr, theta, d_ref, gain_mode):
     raise ValueError(f"未知 gain_mode: {gain_mode!r}")
 
 
+def _predict(m_net, prev1, prev2, theta, d_ref, xM0_prev, xM0_prevprev, cold_start):
+    """m_net.predict 的梯度检查点包装：把 SSM 递归 autograd 图从 O(Z) 压到 O(1)。
+
+    no_grad（eval）时直接用 predict（无图、无重算开销）；训练时 checkpoint 只存输入、
+    反向按片重算 MNetwork（~170MB/次）。根治「冻结 SSM 但梯度经状态 S.mu 穿过 MNetwork」
+    的显存瓶颈——不检查点 MNetwork 时 Z≥12 就碎片化 OOM。
+    """
+    if not torch.is_grad_enabled():
+        return m_net.predict(prev1, prev2, theta, d_ref, xM0_prev=xM0_prev,
+                             xM0_prevprev=xM0_prevprev, cold_start=cold_start)
+    out = torch.utils.checkpoint.checkpoint(
+        m_net.predict_ckpt,
+        prev1.mu, prev1.p_post, prev1.delta_mu,
+        prev2.mu, prev2.p_post, prev2.delta_mu,
+        theta["x_M0"], theta["d_j"], theta["g"], theta.get("tau_b"), theta.get("w_b"),
+        xM0_prev, xM0_prevprev, d_ref, cold_start,
+        use_reentrant=False)
+    return PredictOut(mu_pred=out[0], p_post=out[1], K=out[2], log_q=out[3],
+                      delta=out[4], mu_prev=out[5])
+
+
 def _run_pass(m_net, thetas, d_ref, step, per_slice=False, observer=None, x_hats=None,
               cold_start_mu=None, gain_mode="kalman"):
     """单趟递归。step = −1 前向（prev = z−1），step = +1 后向（prev = z+1）。
@@ -112,16 +135,14 @@ def _run_pass(m_net, thetas, d_ref, step, per_slice=False, observer=None, x_hats
     for z in order:
         theta = thetas[z]
         if per_slice:
-            pr = m_net.predict(S0, S0, theta, d_ref, xM0_prev=None, xM0_prevprev=None,
-                               cold_start=True)
+            pr = _predict(m_net, S0, S0, theta, d_ref, None, None, True)
         else:
             i1 = z + step
             i2 = z + 2 * step
             xM0_prev = thetas[i1]["x_M0"] if 0 <= i1 < Z else None
             xM0_prevprev = thetas[i2]["x_M0"] if 0 <= i2 < Z else None
-            pr = m_net.predict(prev1, prev2, theta, d_ref,
-                               xM0_prev=xM0_prev, xM0_prevprev=xM0_prevprev,
-                               cold_start=(z == order[0]))
+            pr = _predict(m_net, prev1, prev2, theta, d_ref, xM0_prev, xM0_prevprev,
+                          (z == order[0]))
 
         # 观测：优先 observer（FIND-Net 输出），否则退回旧 x_hats 直取，否则纯 SSM。
         if observer is not None:

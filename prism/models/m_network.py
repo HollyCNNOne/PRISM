@@ -326,6 +326,28 @@ class MNetwork(nn.Module):
         return PredictOut(mu_pred=mu_pred, p_post=p_post_z, K=K, log_q=log_q,
                           delta=delta, mu_prev=mu_prev)
 
+    def predict_ckpt(self, mu_prev, p_prev, dmu_prev, mu_prevprev, p_prevprev, dmu_prevprev,
+                     x_M0, d_j, g, tau_b, w_b, xM0_prev, xM0_prevprev, d_ref, cold_start):
+        """tensor-only 版 predict：供 algorithm1 用 torch.utils.checkpoint 包裹。
+
+        把 SSM 递归的 autograd 图从 O(Z)（~170MB×2Z）压到 O(1)（只存输入、反向按片重算），
+        与 FIND-Net 的两层检查点同理。这是「冻结 SSM 时梯度仍经状态 S.mu 穿过 MNetwork」
+        这一内存瓶颈的根治——不检查点 MNetwork 时，Z≥12 就碎片化 OOM。
+
+        仅支持 B8（decouple_mean=False：mu_carry=None，predict 读 S_prev.mu）。
+        B9（decouple_mean=True）需另传 mu_carry，当前不用故未实现。
+        """
+        S_prev = KalmanState(mu=mu_prev, p_post=p_prev, delta_mu=dmu_prev, mu_carry=None)
+        S_prev_prev = KalmanState(mu=mu_prevprev, p_post=p_prevprev, delta_mu=dmu_prevprev,
+                                  mu_carry=None)
+        Theta = {"x_M0": x_M0, "d_j": d_j, "g": g}
+        if tau_b is not None:
+            Theta["tau_b"] = tau_b
+            Theta["w_b"] = w_b
+        pr = self.predict(S_prev, S_prev_prev, Theta, d_ref, xM0_prev=xM0_prev,
+                          xM0_prevprev=xM0_prevprev, cold_start=cold_start)
+        return pr.mu_pred, pr.p_post, pr.K, pr.log_q, pr.delta, pr.mu_prev
+
     def forward(self, S_prev, S_prev_prev, Theta, d_ref, xM0_prev=None, xM0_prevprev=None,
                 cold_start=False, x_hat=None):
         """预测 + 观测混合（后向兼容薄包装）。
