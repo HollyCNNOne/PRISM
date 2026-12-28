@@ -40,14 +40,27 @@ z∈[47,76]).
 | **hpass (texture)** | **0.1208** | **0.993** | **0.331** | **2.24** |
 | midlow (coarse) | 0.1006 | 1.418 | 0.308 | 5.14 |
 
+Multi-scale band_corr (near, σ=1/2/4/8/16) — `results/multiscale.json`:
+
+| arm | σ=1 | σ=2 | σ=4 | σ=8 | σ=16 |
+|---|---|---|---|---|---|
+| V2 | 0.1054 | 0.1643 | 0.2178 | 0.2520 | 0.2742 |
+| edge | 0.1204 | 0.1828 | 0.2490 | 0.3015 | 0.3370 |
+| midlow | 0.1006 | 0.1551 | 0.2108 | 0.2623 | 0.2962 |
+| hpass | 0.1208 | 0.1857 | 0.2542 | 0.3095 | 0.3458 |
+
 ## ⑥ What it proves
 
-- **hpass wins**: band_corr 0.1208 (≈edge) + edge_mag 0.993≈1 (edge under-sharpens 0.877) +
-  highest edge_cos 0.331 + artifact energy halved (HF 4.16→2.24).
+- **hpass wins at every scale** (correlation): σ=1 +0.0004 … σ=16 +0.0088 over edge; both >> V2.
 - **Granularity rule**: the prior must be a **sparse high-frequency "structure-location" signal**
   (hpass texture / edge boundary), NOT a dense pixel-level outline (midlow blurred CT). Midlow
-  makes FIND-Net over-rely on blurred pixel values → loses structure + injects artifacts.
-- This sets the JEPA target: learn **where structure/texture exists**, not pixel reconstruction.
+  hurts high-freq (σ=1 0.1006 < V2) but *helps* low-freq (σ=16 0.2962 > V2) — coarse outline.
+- **Open metric gap**: the visual read says edge is better at large-scale **tissue-TYPE fidelity**
+  (which tissue is where) and hpass may **under-fill** small regions — but band_corr is a
+  *correlation*, blind to tissue-type fidelity and coverage. This gap is a real evaluation-system
+  finding: correlation ≠ clinical tissue fidelity. Needs a segmentation/coverage metric (pending
+  user's detailed analysis).
+- JEPA target unchanged: learn **where structure/texture exists**, not pixel reconstruction.
 
 ## ⑦ Source
 

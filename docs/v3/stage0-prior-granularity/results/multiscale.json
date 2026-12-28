@@ -1,0 +1,6 @@
+[
+  {"arm": "V2", "sigma1": 0.1054, "sigma2": 0.1643, "sigma4": 0.2178, "sigma8": 0.2520, "sigma16": 0.2742},
+  {"arm": "edge", "sigma1": 0.1204, "sigma2": 0.1828, "sigma4": 0.2490, "sigma8": 0.3015, "sigma16": 0.3370},
+  {"arm": "midlow", "sigma1": 0.1006, "sigma2": 0.1551, "sigma4": 0.2108, "sigma8": 0.2623, "sigma16": 0.2962},
+  {"arm": "hpass", "sigma1": 0.1208, "sigma2": 0.1857, "sigma4": 0.2542, "sigma8": 0.3095, "sigma16": 0.3458}
+]
